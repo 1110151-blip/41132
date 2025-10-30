@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Pop 獵魔女團</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0d0d0d;
+            background-image: radial-gradient(#1f2937 1px, transparent 1px), radial-gradient(#1f2937 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+        .text-neon {
+            text-shadow: 0 0 5px #f472b6, 0 0 10px #f472b6, 0 0 15px #f472b6;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 text-gray-100">
+
+    <div id="game-container" class="bg-gray-900 p-6 sm:p-8 rounded-3xl shadow-2xl w-full max-w-2xl border-2 border-pink-500">
+        <!-- 遊戲標題 -->
+        <h1 class="text-4xl sm:text-5xl font-black text-pink-500 text-center mb-6 text-neon">K-Pop 獵魔女團</h1>
+
+        <!-- 遊戲圖片區塊 -->
+        <div id="game-image-container" class="w-full mb-6 rounded-xl overflow-hidden shadow-lg border border-gray-700">
+            <img id="game-image" src="https://placehold.co/600x400/1e293b/a5f3fc?text=K-Pop+Witch+Hunt" alt="遊戲場景圖片" class="w-full h-auto object-cover">
+        </div>
+
+        <!-- 遊戲內容區塊 -->
+        <div id="game-content" class="min-h-[200px] bg-gray-800 p-4 sm:p-6 rounded-xl border border-gray-700 shadow-inner mb-6">
+            <p id="game-text" class="text-lg leading-relaxed text-gray-200">正在加載遊戲...</p>
+        </div>
+
+        <!-- 角色狀態顯示 -->
+        <div id="stats-container" class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <p class="font-bold text-lg text-purple-400">魅力 (Charm): <span id="stat-charm" class="font-normal text-gray-100">0</span></p>
+                <p class="font-bold text-lg text-red-400">戰鬥 (Combat): <span id="stat-combat" class="font-normal text-gray-100">0</span></p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <p class="font-bold text-lg text-yellow-400">士氣 (Morale): <span id="stat-morale" class="font-normal text-gray-100">0</span></p>
+                <p class="font-bold text-lg text-green-400">財富 (Wealth): <span id="stat-wealth" class="font-normal text-gray-100">0</span></p>
+            </div>
+        </div>
+
+        <!-- 按鈕區塊 -->
+        <div id="options-container" class="flex flex-col space-y-4">
+            <!-- 按鈕將在此生成 -->
+        </div>
+
+        <!-- 遊戲控制按鈕 -->
+        <div class="flex justify-between mt-6 space-x-4">
+            <button id="restart-button" class="flex-1 bg-red-600 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-red-700 transition-all duration-300 transform hover:scale-105">
+                重新開始
+            </button>
+            <button id="save-button" class="flex-1 bg-blue-600 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-blue-700 transition-all duration-300 transform hover:scale-105">
+                儲存進度
+            </button>
+        </div>
+
+        <!-- 戰鬥日誌區塊，預設隱藏 -->
+        <div id="combat-log" class="hidden mt-6 p-4 bg-gray-800 rounded-xl border border-gray-700">
+            <h3 class="text-xl font-bold text-center text-purple-400 mb-2">戰鬥日誌</h3>
+            <div id="log-text" class="text-sm text-gray-300 max-h-40 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        // 取得 DOM 元素
+        const gameTextEl = document.getElementById('game-text');
+        const gameImageEl = document.getElementById('game-image');
+        const optionsContainerEl = document.getElementById('options-container');
+        const restartButton = document.getElementById('restart-button');
+        const saveButton = document.getElementById('save-button');
+        const statCharmEl = document.getElementById('stat-charm');
+        const statCombatEl = document.getElementById('stat-combat');
+        const statMoraleEl = document.getElementById('stat-morale');
+        const statWealthEl = document.getElementById('stat-wealth');
+        const combatLogEl = document.getElementById('combat-log');
+        const logTextEl = document.getElementById('log-text');
+
+        // 遊戲狀態物件
+        let gameState = {};
+        let currentEnemy = null;
+
+        // 惡魔資料庫
+        const enemies = {
+            'low_level_demon': {
+                name: '低階惡魔',
+                hp: 30,
+                attack: 5,
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=低階惡魔',
+                attackText: '低階惡魔發出嘶嘶聲，對你發動攻擊！',
+                special: '低語',
+                specialText: '惡魔的低語試圖影響女團的士氣！'
+            },
+            'rumor_demon': {
+                name: '謠言惡魔',
+                hp: 40,
+                attack: 8,
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=謠言惡魔',
+                attackText: '謠言惡魔散播惡意言論，對你造成傷害！',
+                special: '抹黑',
+                specialText: '惡魔的抹黑讓你財富受損！'
+            }
+        };
+
+        // 遊戲故事線 (使用物件來定義每個場景)
+        const story = {
+            'start': {
+                text: '歡迎來到 K-Pop 獵魔女團。你是一位新加入的經紀人，但你的真實身份是獵魔人。這個光鮮亮麗的偶像世界，暗藏著惡魔的陰影。你的任務是組成一支女團，同時清除潛伏在娛樂圈的邪惡。',
+                image: 'https://placehold.co/600x400/1e293b/a5f3fc?text=K-Pop+Witch+Hunt',
+                options: [
+                    { text: '開始你的旅程', next: 'chapter1_intro' }
+                ]
+            },
+            'chapter1_intro': {
+                text: '你來到了一家小型經紀公司「新月娛樂」。社長告訴你，你必須在一個月內讓你的練習生們出道。第一天，你面前有三位潛在團員，她們各自擁有不同的特質。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=新月娛樂辦公室',
+                options: [
+                    { text: '選擇隊長：選擇一位性格堅韌的女孩', next: 'select_leader' }
+                ]
+            },
+            'select_leader': {
+                text: '你面前是三位女孩。莉亞，擅長唱歌，但有點害羞。瑟琳娜，擅長舞蹈，充滿自信。恩雅，是一位天才詞曲創作者，但性格孤僻。你需要選擇一位作為女團的中心。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=三位練習生',
+                options: [
+                    { text: '選擇莉亞：專注於歌唱實力', next: 'select_lia' },
+                    { text: '選擇瑟琳娜：以舞蹈魅力征服觀眾', next: 'select_serena' },
+                    { text: '選擇恩雅：以獨特音樂風格取勝', next: 'select_eunha' }
+                ]
+            },
+            'select_lia': {
+                text: '你選擇了莉亞。她擁有天籟般的嗓音，但缺乏自信。你需要花更多時間鼓勵她。她的魅力值提升了。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=莉亞',
+                stats: { charm: 10 },
+                options: [
+                    { text: '繼續訓練', next: 'training_start' }
+                ]
+            },
+            'select_serena': {
+                text: '你選擇了瑟琳娜。她充滿了舞台魅力，能夠快速吸引粉絲。她的戰鬥值也因此提升了，因為她知道如何面對挑戰。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=瑟琳娜',
+                stats: { combat: 10 },
+                options: [
+                    { text: '繼續訓練', next: 'training_start' }
+                ]
+            },
+            'select_eunha': {
+                text: '你選擇了恩雅。她創作的歌曲擁有強大的感染力，但這也吸引了某種邪惡的存在。她的士氣值較高，但未來可能面臨風險。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=恩雅',
+                stats: { morale: 10 },
+                options: [
+                    { text: '繼續訓練', next: 'training_start' }
+                ]
+            },
+            'training_start': {
+                text: '訓練的第一週，你的女團開始展現潛力。然而，你接到一個緊急任務。附近的練習室出現了惡魔的蹤跡，你必須在不引起恐慌的情況下處理。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=練習室',
+                options: [
+                    { text: '偷偷潛入，與惡魔戰鬥！', next: 'start_combat_1' },
+                    { text: '利用經紀人權力，驅趕惡魔！', next: 'start_combat_2' }
+                ]
+            },
+            'start_combat_1': {
+                text: '你悄悄地潛入練習室，發現一個低階惡魔正附身在一個清潔工身上。你必須快速解決它！',
+                image: 'https://placehold.co/600x400/4a5568/edf2f7?text=戰鬥開始！',
+                enemy: 'low_level_demon',
+                options: []
+            },
+            'start_combat_2': {
+                text: '你用你的經紀人權力製造了「特殊訓練」的藉口，清空了練習室。但你發現了一個謠言惡魔，它正準備散播關於你的負面新聞。',
+                image: 'https://placehold.co/600x400/4a5568/edf2f7?text=戰鬥開始！',
+                enemy: 'rumor_demon',
+                options: []
+            },
+            'win_combat': {
+                text: '恭喜你！你和你的女團成功擊敗了惡魔！你們的名氣和實力都獲得了提升。',
+                image: 'https://placehold.co/600x400/10b981/ecfdf5?text=勝利！',
+                stats: { charm: 10, combat: 10, wealth: 5 },
+                options: [
+                    { text: '繼續旅程', next: 'training_week2' }
+                ]
+            },
+            'lose_combat': {
+                text: '你和女團暫時不敵惡魔，被迫撤退。這次失敗讓你們損失了寶貴的經驗和士氣。',
+                image: 'https://placehold.co/600x400/dc2626/fef2f2?text=戰敗...',
+                stats: { morale: -15, combat: -5 },
+                options: [
+                    { text: '重新振作', next: 'training_week2' }
+                ]
+            },
+            'training_week2': {
+                text: '時間來到第二週，你的女團變得更強大或更脆弱了。你決定帶她們去一趟特別的戶外訓練，同時也準備下一場表演。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=戶外訓練',
+                options: [
+                    { text: '繼續故事', next: 'end_game' }
+                ]
+            },
+            'end_game': {
+                text: '遊戲結束。你的女團是否成功出道並成為最強的獵魔人？這取決於你的選擇。',
+                image: 'https://placehold.co/600x400/262626/d4d4d4?text=結局',
+                options: [
+                    { text: '重新開始', next: 'start' }
+                ]
+            }
+        };
+
+        // 啟動遊戲
+        function startGame() {
+            // 從 localStorage 載入或初始化新遊戲
+            const savedState = JSON.parse(localStorage.getItem('kpopWitchHuntSave'));
+            if (savedState) {
+                gameState = savedState;
+            } else {
+                gameState = {
+                    currentScene: 'start',
+                    stats: {
+                        charm: 0,
+                        combat: 0,
+                        morale: 0,
+                        wealth: 0
+                    }
+                };
+            }
+            updateUI();
+        }
+
+        // 儲存遊戲進度
+        function saveGame() {
+            localStorage.setItem('kpopWitchHuntSave', JSON.stringify(gameState));
+            gameTextEl.textContent = '遊戲已儲存！你可以隨時回來。';
+            // 簡短提示，然後恢復當前場景
+            setTimeout(updateUI, 2000);
+        }
+
+        // 處理玩家選擇
+        function handleChoice(nextScene, statChanges) {
+            if (statChanges) {
+                for (const stat in statChanges) {
+                    if (gameState.stats.hasOwnProperty(stat)) {
+                        gameState.stats[stat] += statChanges[stat];
+                    }
+                }
+            }
+            gameState.currentScene = nextScene;
+            updateUI();
+        }
+
+        // 啟動戰鬥
+        function startCombat(enemyKey) {
+            currentEnemy = { ...enemies[enemyKey] };
+            combatLogEl.classList.remove('hidden');
+            logTextEl.innerHTML = '';
+            updateCombatUI();
+        }
+
+        // 戰鬥回合
+        function playerTurn(action) {
+            if (!currentEnemy) return;
+
+            let playerDamage = 0;
+            let playerActionText = '';
+
+            if (action === 'attack') {
+                playerDamage = Math.floor(Math.random() * (gameState.stats.combat / 2)) + gameState.stats.combat / 2;
+                playerActionText = `你對${currentEnemy.name}進行了強力打擊，造成了 ${playerDamage} 點傷害！`;
+            } else if (action === 'charm') {
+                playerDamage = Math.floor(Math.random() * (gameState.stats.charm / 2)) + gameState.stats.charm / 2;
+                playerActionText = `你用女團的舞台魅力迷惑了${currentEnemy.name}，造成了 ${playerDamage} 點心靈傷害！`;
+            }
+
+            currentEnemy.hp -= playerDamage;
+            logTextEl.innerHTML += `<p>${playerActionText}</p>`;
+
+            if (currentEnemy.hp <= 0) {
+                logTextEl.innerHTML += `<p class="font-bold text-green-400">${currentEnemy.name} 被擊敗了！</p>`;
+                endCombat('win');
+            } else {
+                setTimeout(enemyTurn, 1500);
+            }
+            updateCombatUI();
+        }
+
+        // 敵人回合
+        function enemyTurn() {
+            if (!currentEnemy) return;
+
+            const enemyDamage = currentEnemy.attack;
+            
+            // 這裡我們簡化處理，敵人直接對士氣造成傷害
+            gameState.stats.morale -= enemyDamage;
+
+            logTextEl.innerHTML += `<p>${currentEnemy.attackText} 你失去了 ${enemyDamage} 點士氣。</p>`;
+
+            if (gameState.stats.morale <= 0) {
+                logTextEl.innerHTML += `<p class="font-bold text-red-400">你的士氣歸零了，戰鬥失敗！</p>`;
+                endCombat('lose');
+            }
+            updateCombatUI();
+        }
+
+        // 結束戰鬥
+        function endCombat(result) {
+            currentEnemy = null;
+            if (result === 'win') {
+                handleChoice('win_combat');
+            } else {
+                handleChoice('lose_combat');
+            }
+            combatLogEl.classList.add('hidden');
+        }
+
+        // 更新遊戲 UI
+        function updateUI() {
+            const currentScene = story[gameState.currentScene];
+            gameTextEl.textContent = currentScene.text;
+
+            // 如果場景有敵人，進入戰鬥
+            if (currentScene.enemy) {
+                startCombat(currentScene.enemy);
+                return;
+            }
+            
+            // 更新圖片
+            if (currentScene.image) {
+                gameImageEl.src = currentScene.image;
+            }
+
+            // 清空舊按鈕
+            optionsContainerEl.innerHTML = '';
+            
+            // 生成新按鈕
+            currentScene.options.forEach(option => {
+                const button = document.createElement('button');
+                button.textContent = option.text;
+                button.className = 'bg-pink-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-pink-600 transition-all duration-300 transform hover:scale-105';
+                button.onclick = () => handleChoice(option.next, currentScene.stats);
+                optionsContainerEl.appendChild(button);
+            });
+
+            // 更新狀態值
+            statCharmEl.textContent = gameState.stats.charm;
+            statCombatEl.textContent = gameState.stats.combat;
+            statMoraleEl.textContent = gameState.stats.morale;
+            statWealthEl.textContent = gameState.stats.wealth;
+        }
+
+        // 更新戰鬥 UI
+        function updateCombatUI() {
+            gameTextEl.innerHTML = `
+                <h2 class="text-2xl font-bold text-center mb-2 text-red-400">${currentEnemy.name}</h2>
+                <p class="text-xl text-center">血量: <span class="font-bold">${currentEnemy.hp}</span></p>
+                <div class="w-full bg-gray-600 rounded-full h-3 mt-2">
+                    <div class="bg-red-500 h-3 rounded-full" style="width: ${Math.max(0, currentEnemy.hp / enemies[Object.keys(enemies).find(key => enemies[key].name === currentEnemy.name)].hp) * 100}%"></div>
+                </div>
+            `;
+            gameImageEl.src = currentEnemy.image;
+
+            optionsContainerEl.innerHTML = `
+                <button onclick="playerTurn('attack')" class="bg-red-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-red-600 transition-all duration-300 transform hover:scale-105">
+                    戰鬥攻擊 (${gameState.stats.combat} 點)
+                </button>
+                <button onclick="playerTurn('charm')" class="bg-purple-500 text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-purple-600 transition-all duration-300 transform hover:scale-105">
+                    魅力攻擊 (${gameState.stats.charm} 點)
+                </button>
+            `;
+            // 更新狀態值
+            statCharmEl.textContent = gameState.stats.charm;
+            statCombatEl.textContent = gameState.stats.combat;
+            statMoraleEl.textContent = gameState.stats.morale;
+            statWealthEl.textContent = gameState.stats.wealth;
+        }
+
+        // 事件監聽器
+        restartButton.addEventListener('click', () => {
+            localStorage.removeItem('kpopWitchHuntSave');
+            startGame();
+        });
+        saveButton.addEventListener('click', saveGame);
+
+        // 初始化遊戲
+        startGame();
+
+    </script>
+</body>
+</html>
